@@ -14,7 +14,7 @@ import {
   type LssSessionSummary,
 } from '@/lib/live-support'
 import type { GoogleStatus } from '@/app/actions/lss-calendar'
-import { GoogleConnectionCard, ReviewEventsCard, SyncCard, type CoachOption } from './LssGoogleAdmin'
+import { GoogleConnectionCard, ReviewEventsCard, SyncCard, joinNames, type CoachOption } from './LssGoogleAdmin'
 
 interface FormCtx {
   coaches: CoachOption[]
@@ -114,7 +114,21 @@ function SessionForm({
 }) {
   const router = useRouter()
   const [error, setError] = useState<string | null>(null)
-  const currentHosts = session ? ctx.hostIdsBySession[session.id] ?? [] : []
+  // Saved hosts in display order (lead first). Checked hosts are kept in that
+  // order, with new ones appended, so the checkbox (alphabetical) order never
+  // becomes the display order.
+  const [hostIds, setHostIds] = useState<string[]>(() => (session ? ctx.hostIdsBySession[session.id] ?? [] : []))
+  const [leadId, setLeadId] = useState<string>(() => hostIds[0] ?? '')
+  const effectiveLead = hostIds.includes(leadId) ? leadId : hostIds[0] ?? ''
+  const coHosts = hostIds.filter(id => id !== effectiveLead)
+  const nameOf = (id: string) => ctx.coaches.find(c => c.id === id)?.first_name ?? ''
+
+  function toggleHost(id: string) {
+    if (hostIds.includes(id)) { setHostIds(hostIds.filter(x => x !== id)); return }
+    if (hostIds.length === 0) setLeadId(id)
+    setHostIds([...hostIds, id])
+  }
+
   const linked = session ? ctx.linkedSessionIds.includes(session.id) : false
   const [pending, startTransition] = useTransition()
   const start = session ? utcToChicagoInputs(session.starts_at) : { date: '', time: '' }
@@ -144,12 +158,27 @@ function SessionForm({
           <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-[var(--ink-2)] pt-1">
             {ctx.coaches.map(c => (
               <label key={c.id} className="inline-flex items-center gap-1">
-                <input type="checkbox" name="coach_ids" value={c.id} defaultChecked={currentHosts.includes(c.id)} /> {c.first_name}
+                <input type="checkbox" name="coach_ids" value={c.id} checked={hostIds.includes(c.id)} onChange={() => toggleHost(c.id)} /> {c.first_name}
               </label>
             ))}
           </div>
         </div>
       </div>
+
+      {hostIds.length > 0 && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className={labelClass}>Lead host (listed first)</label>
+            <select name="lead_coach_id" value={effectiveLead} onChange={e => setLeadId(e.target.value)} className={inputClass}>
+              {hostIds.map(id => <option key={id} value={id}>{nameOf(id)}</option>)}
+            </select>
+          </div>
+          <div className="text-xs text-[var(--ink-3)] sm:pt-6">
+            {coHosts.length ? `Co-host${coHosts.length > 1 ? 's' : ''}: ${coHosts.map(nameOf).join(', ')} · ` : ''}
+            Shows as “{joinNames([effectiveLead, ...coHosts].map(nameOf))}”
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div>

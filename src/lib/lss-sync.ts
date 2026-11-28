@@ -112,8 +112,26 @@ export async function hostsBySession(sessionIds?: string[]): Promise<Map<string,
 }
 
 /**
+ * Host order for a save: the lead host first (position 0), then the other
+ * checked hosts in the order they already had on this session, then newly
+ * added hosts in the order given. Never alphabetical: `checkedIds` arrives
+ * in checkbox order, which is the coach list's alphabetical order.
+ */
+export function orderHostIds(leadId: string | null, checkedIds: string[], previousIds: string[]): string[] {
+  const checked = [...new Set(checkedIds.filter(Boolean))]
+  const lead = leadId && checked.includes(leadId) ? leadId : (previousIds.find(id => checked.includes(id)) ?? checked[0])
+  if (!lead) return []
+  const rest = checked.filter(id => id !== lead)
+  const kept = previousIds.filter(id => rest.includes(id))
+  const added = rest.filter(id => !previousIds.includes(id))
+  return [lead, ...kept, ...added]
+}
+
+/**
  * Replaces a session's hosts and refreshes lss_sessions.coach_names with
  * their FIRST NAMES only — the one host field clients can read.
+ * `coachIds` must already be in display order (lead host first): position
+ * is the array index.
  */
 export async function setSessionHosts(sessionId: string, coachIds: string[]): Promise<string> {
   const coaches = await listCoaches()
