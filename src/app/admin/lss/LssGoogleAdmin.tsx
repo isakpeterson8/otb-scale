@@ -39,7 +39,7 @@ function Note({ tone, children }: { tone: 'error' | 'ok' | 'muted'; children: Re
   return <p className="text-xs px-3 py-2 rounded-lg whitespace-pre-wrap break-words" style={style}>{children}</p>
 }
 
-function joinNames(names: string[]): string {
+export function joinNames(names: string[]): string {
   if (names.length <= 1) return names[0] ?? ''
   return `${names.slice(0, -1).join(', ')} & ${names[names.length - 1]}`
 }
@@ -159,10 +159,15 @@ export function GoogleConnectionCard({ status, flash }: { status: GoogleStatus; 
 // ─── Review & import ─────────────────────────────────────────────────────────
 
 function ReviewRow({ ev, coaches, onDone }: { ev: ReviewEvent; coaches: CoachOption[]; onDone: (msg: string) => void }) {
-  const [hostIds, setHostIds] = useState<string[]>(ev.matchedCoachIds)
+  const [checkedIds, setHostIds] = useState<string[]>(ev.matchedCoachIds)
+  const [leadId, setLeadId] = useState<string>(ev.matchedCoachIds[0] ?? '')
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
-  const names = hostIds.map(id => coaches.find(c => c.id === id)?.first_name).filter((n): n is string => !!n)
+  // Lead host first; the others keep the order they were checked in.
+  const lead = checkedIds.includes(leadId) ? leadId : checkedIds[0]
+  const hostIds = lead ? [lead, ...checkedIds.filter(id => id !== lead)] : []
+  const nameOf = (id: string) => coaches.find(c => c.id === id)?.first_name
+  const names = hostIds.map(nameOf).filter((n): n is string => !!n)
   const summary = names.length ? `OTB Live Support Session with ${joinNames(names)}` : 'OTB Live Support Session'
 
   function toggle(id: string) {
@@ -195,6 +200,15 @@ function ReviewRow({ ev, coaches, onDone }: { ev: ReviewEvent; coaches: CoachOpt
             <input type="checkbox" checked={hostIds.includes(c.id)} onChange={() => toggle(c.id)} /> {c.first_name}
           </label>
         ))}
+        {hostIds.length > 1 && (
+          <label className="inline-flex items-center gap-1">
+            Lead host:
+            <select value={lead} onChange={e => setLeadId(e.target.value)}
+              className="px-2 py-0.5 rounded border border-[var(--ink)]/15 bg-[var(--canvas)] text-xs">
+              {hostIds.map(id => <option key={id} value={id}>{nameOf(id)}</option>)}
+            </select>
+          </label>
+        )}
       </div>
 
       <div className="text-xs rounded-lg bg-[var(--canvas)] p-3 space-y-1 text-[var(--ink-2)]">

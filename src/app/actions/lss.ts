@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { getStaffContext } from '@/lib/staff'
 import { chicagoToUtcIso } from '@/lib/live-support'
-import { setSessionHosts } from '@/lib/lss-sync'
+import { hostsBySession, orderHostIds, setSessionHosts } from '@/lib/lss-sync'
 import { pushSessionToGoogle } from '@/app/actions/lss-calendar'
 
 type Result = { error: string | null; warning?: string | null }
@@ -83,8 +83,16 @@ function parseSessionForm(form: FormData): { row?: Record<string, unknown>; erro
   }
 }
 
-function coachIds(form: FormData): string[] {
-  return form.getAll('coach_ids').map(String).filter(Boolean)
+/**
+ * Checked hosts in display order: the "Lead host" first, then co-hosts in
+ * the order they already had on this session. Checkbox order (alphabetical)
+ * is never used as the display order.
+ */
+async function orderedCoachIds(sessionId: string, form: FormData): Promise<string[]> {
+  const checked = form.getAll('coach_ids').map(String).filter(Boolean)
+  const lead = text(form.get('lead_coach_id'))
+  const previous = ((await hostsBySession([sessionId])).get(sessionId) ?? []).map(c => c.id)
+  return orderHostIds(lead, lead ? [lead, ...checked] : checked, previous)
 }
 
 /**
@@ -93,7 +101,7 @@ function coachIds(form: FormData): string[] {
  */
 async function afterSave(id: string, form: FormData): Promise<Result> {
   try {
-    await setSessionHosts(id, coachIds(form))
+    await setSessionHosts(id, await orderedCoachIds(id, form))
   } catch (e) {
     return { error: null, warning: `Saved, but hosts were not updated: ${e instanceof Error ? e.message : e}` }
   }
