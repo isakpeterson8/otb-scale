@@ -38,8 +38,10 @@ export const SCHOOLS_VIEW: ListViewConfig = {
   sourceNoneLabel: 'No source',
   searchColumns: ['school_name'],
   searchPlaceholder: 'Search school or contact…',
-  // Computed field from the school_next_due migration: the date behind the
-  // cadence badge, read live from cadence_enrollments.
+  // Computed field public.next_due_on (school_next_due_manual_date migration):
+  // the earlier of the cadence badge's due date (read live from
+  // cadence_enrollments) and the manual next_step_due_date. NULL only when a
+  // school has neither, so those sort last.
   dueDateColumn: 'next_due_on',
   followUp: { kind: 'due_by_today', column: 'next_step_due_date' },
 }
