@@ -70,6 +70,18 @@ function dueBadge(label: string, dueAt: string, todayStr: string) {
   return { label, bg: 'rgba(4,173,239,0.1)', text: 'var(--accent-text)' }
 }
 
+/**
+ * "Next step due <date>" for a manual next_step_due_date (a plain YYYY-MM-DD
+ * date). Formatted from its parts, not new Date(), which reads a date-only
+ * string as UTC midnight and shows the day before in US time zones.
+ */
+function getNextStepBadge(day: string | null, todayStr: string) {
+  if (!day) return null
+  const [y, m, d] = day.slice(0, 10).split('-').map(Number)
+  const label = new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  return dueBadge(`Next step due ${label}`, day, todayStr)
+}
+
 function getCadenceBadge(e: CadenceEnrollment | null, todayStr: string) {
   if (!e) return { label: 'Not enrolled', bg: 'rgba(0,0,0,0.04)', text: 'rgba(0,0,0,0.35)' }
   if (e.status === 'completed') return { label: 'Completed', bg: 'rgba(22,163,74,0.1)', text: 'var(--green)' }
@@ -1152,6 +1164,7 @@ export default function SchoolOutreachClient({ schools, facets, enrollments, set
               {items.map((school) => {
                 const enrollment = getEnrollment(school.id)
                 const badge = getCadenceBadge(enrollment, todayStr)
+                const nextStep = getNextStepBadge(school.next_step_due_date, todayStr)
                 const nextNum = enrollment ? getNextEmailNumber(enrollment) : null
                 const canEnroll = !enrollment || enrollment.status === 'removed' || enrollment.status === 'replied' || enrollment.status === 'completed'
                 const undoNum = enrollment ? getUndoableEmailNumber(enrollment) : null
@@ -1204,6 +1217,14 @@ export default function SchoolOutreachClient({ schools, facets, enrollments, set
                       >
                         {badge.label}
                       </span>
+                      {nextStep && (
+                        <span
+                          className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
+                          style={{ background: nextStep.bg, color: nextStep.text }}
+                        >
+                          {nextStep.label}
+                        </span>
+                      )}
                     </div>
                     {(canEnroll || undoNum || (enrollment && enrollment.status === 'active' && nextNum)) && (
                       <div className="flex items-center gap-1 flex-wrap">
@@ -1284,6 +1305,7 @@ export default function SchoolOutreachClient({ schools, facets, enrollments, set
                   {items.map((school) => {
                     const enrollment = getEnrollment(school.id)
                     const badge = getCadenceBadge(enrollment, todayStr)
+                    const nextStep = getNextStepBadge(school.next_step_due_date, todayStr)
                     const nextNum = enrollment ? getNextEmailNumber(enrollment) : null
                     const canEnroll = !enrollment || enrollment.status === 'removed' || enrollment.status === 'replied' || enrollment.status === 'completed'
                     const undoNum = enrollment ? getUndoableEmailNumber(enrollment) : null
@@ -1327,6 +1349,14 @@ export default function SchoolOutreachClient({ schools, facets, enrollments, set
                             >
                               {badge.label}
                             </span>
+                            {nextStep && (
+                              <span
+                                className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium whitespace-nowrap w-fit"
+                                style={{ background: nextStep.bg, color: nextStep.text }}
+                              >
+                                {nextStep.label}
+                              </span>
+                            )}
                             <div className="flex items-center gap-1 flex-wrap">
                               {canEnroll && (
                                 <button
