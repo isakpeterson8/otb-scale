@@ -8,9 +8,11 @@
 -- Needs the lss_invite_exclusions table
 -- (migration 20261201000001_lss_invite_exclusions.sql).
 --
--- Expected result: distinct_clients should match the client count shown by
--- Preview in /admin/lss (the count changes as studios change tier or
--- accounts are added to lss_invite_exclusions). distinct_clients is the number of
+-- Expected result: distinct_clients should match each synced session's guest
+-- count in /admin/lss minus its 2 hosts (sessions past the invite window have
+-- hosts only until the nightly sync reaches them). The count changes as
+-- studios change tier or accounts are added to lss_invite_exclusions.
+-- distinct_clients is the number of
 -- people who get an invite: it equals total_rows unless one email owns more
 -- than one eligible studio (that person gets one invite, not two).
 -- No row should be a coach, a Graduate/Free studio, or an excluded account.
