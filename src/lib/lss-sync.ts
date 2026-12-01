@@ -3,7 +3,10 @@
 // Attendees of every upcoming, linked session = host emails + eligible client
 // emails. Eligible = the OWNER of a studio whose subscription_tier is scale or
 // lifetime, with role studio_owner (otb_staff / otb_admin are never added as
-// clients; coaches come in as hosts). Comparison is case-insensitive.
+// clients). Never clients: any lss_coaches email (active or not) — a coach is
+// a guest only on the sessions they host — and any account listed in
+// lss_invite_exclusions (test / internal accounts). Comparison is
+// case-insensitive.
 //
 // Removals and additions are sent as two separate PATCHes: removals always
 // with sendUpdates=none (people quietly drop off), additions with the mode
@@ -18,8 +21,9 @@
 // ADDED to sessions starting within the window; hosts are always added.
 // Removals apply to every upcoming session, inside the window or not.
 //
-// Never removes: hosts, any lss_coaches email, the connected calendar owner,
-// the organizer, or resources. Never touches events before Dec 1, 2026.
+// Never removes: this session's hosts, the organizer / the calendar itself, or
+// resources. A coach who is not hosting a session IS removed from it (coaches
+// are never client guests). Never touches events before Dec 1, 2026.
 
 import { adminClient } from '@/lib/supabase/admin'
 import {
@@ -185,20 +189,32 @@ export async function eligibleClientEmails(studioId?: string): Promise<Set<strin
   const ownerIds = [...new Set((studios ?? []).map(s => s.owner_user_id as string | null).filter((x): x is string => !!x))]
   if (!ownerIds.length) return new Set()
 
-  const { data: profiles, error: pErr } = await adminClient
-    .from('profiles')
-    .select('id, email, role')
-    .in('id', ownerIds)
+  // Both lists fail closed: if either cannot be read, no one is invited.
+  const [{ data: profiles, error: pErr }, coaches, excluded] = await Promise.all([
+    adminClient.from('profiles').select('id, email, role').in('id', ownerIds),
+    listCoaches(),
+    excludedUserIds(),
+  ])
   if (pErr) throw new Error(pErr.message)
+  const coachEmails = new Set(coaches.map(c => norm(c.email)))
 
   const authEmails = await authEmailsById()
   const out = new Set<string>()
   for (const p of (profiles ?? []) as { id: string; email: string | null; role: string | null }[]) {
-    if (p.role !== 'studio_owner') continue
+    if (p.role !== 'studio_owner' || excluded.has(p.id)) continue
     const email = authEmails.get(p.id) ?? norm(p.email)
-    if (email) out.add(email)
+    // A coach is never a client guest, even when they also own a studio.
+    if (!email || coachEmails.has(email) || coachEmails.has(norm(p.email))) continue
+    out.add(email)
   }
   return out
+}
+
+/** Owner user ids in lss_invite_exclusions (test / internal accounts). */
+async function excludedUserIds(): Promise<Set<string>> {
+  const { data, error } = await adminClient.from('lss_invite_exclusions').select('user_id')
+  if (error) throw new Error(`Could not read lss_invite_exclusions: ${error.message}`)
+  return new Set((data ?? []).map(r => r.user_id as string))
 }
 
 /** Every login email that belongs to a studio's owner (eligible or not), for studio-scoped syncs. */
@@ -286,17 +302,15 @@ async function buildContext(opts: SyncOptions, sessionIds: string[]): Promise<Sy
   const settings = await readCalendarSettings()
   if (!settings.calendarId) throw new Error('No Google calendar ID is set')
 
-  const [coaches, hosts, eligible, token, scope] = await Promise.all([
-    listCoaches(),
+  const [hosts, eligible, scope] = await Promise.all([
     hostsBySession(sessionIds),
     eligibleClientEmails(opts.studioId),
-    readTokenRow(),
     opts.studioId ? studioOwnerEmails(opts.studioId) : Promise.resolve(null),
   ])
 
-  const protectedEmails = new Set<string>(coaches.map(c => norm(c.email)))
-  if (token?.account_email) protectedEmails.add(norm(token.account_email))
-  protectedEmails.add(norm(settings.calendarId))
+  // Only the calendar itself; each session's hosts are protected in syncOne.
+  // Coach emails are NOT protected: a coach who is not hosting is removed.
+  const protectedEmails = new Set<string>([norm(settings.calendarId)])
 
   return {
     calendarId: settings.calendarId,

@@ -372,7 +372,7 @@ export function SyncCard({ connected, lastSync, sendUpdates, clientInvitesPaused
       <div>
         <h3 className="text-sm font-medium text-[var(--ink)]">Send invites / sync now</h3>
         <p className="text-xs text-[var(--ink-3)] mt-0.5">
-          Guests = hosts + Scale/Lifetime studio owners. One session per batch, soonest first. Stops on the first Google quota error.
+          Guests = hosts + Scale/Lifetime studio owners (never coaches, and never accounts in lss_invite_exclusions). One session per batch, soonest first. Stops on the first Google quota error.
           New guests are added with sendUpdates={sendUpdates}; removals are silent.
         </p>
         {lastSync && <p className="text-xs text-[var(--ink-3)] mt-1">Last sync: {lastSync}</p>}
