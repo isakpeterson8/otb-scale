@@ -8,9 +8,11 @@
 -- Needs the lss_invite_exclusions table
 -- (migration 20261201000001_lss_invite_exclusions.sql).
 --
--- Expected result (Dec 1, 2026): total_rows = 93, i.e. the old 97-row list
--- minus Kim and Alyssa (coaches), the RLS Probe Studio and
--- design@outsidethebachs.com (excluded). distinct_clients is the number of
+-- Expected result: distinct_clients should match each synced session's guest
+-- count in /admin/lss minus its 2 hosts (sessions past the invite window have
+-- hosts only until the nightly sync reaches them). The count changes as
+-- studios change tier or accounts are added to lss_invite_exclusions.
+-- distinct_clients is the number of
 -- people who get an invite: it equals total_rows unless one email owns more
 -- than one eligible studio (that person gets one invite, not two).
 -- No row should be a coach, a Graduate/Free studio, or an excluded account.

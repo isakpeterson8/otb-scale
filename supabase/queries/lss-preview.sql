@@ -1,20 +1,21 @@
 -- READ-ONLY. Live Support Sessions: what /admin/lss "Preview" would add.
 -- Changes nothing, sends nothing.
 --
+-- ONLY ACCURATE BEFORE A MONTH'S FIRST SEND, while that month's Google events
+-- have only their hosts as guests. After the first send, use Preview in
+-- /admin/lss instead: it compares against the live Google guest lists, and
+-- this query would still count every client as "added".
+--
 -- Run in the Supabase SQL editor. Uses the same client rule as
 -- supabase/queries/lss-invite-list.sql and the invite window from
 -- lss_settings.invite_window_days. Like Preview, it ignores
 -- client_invites_paused (it shows what a sync WOULD add if invites were on).
 -- Needs the lss_invite_exclusions table.
 --
--- Assumes each Google event's guests are only its hosts (true on Dec 1, 2026:
--- no client has been added yet). Once invites go out, use Preview in
--- /admin/lss instead: it compares against the live Google guest lists.
---
 -- Expected result: one row per upcoming linked session, soonest first.
 --   Sessions starting inside the invite window: clients_added = the
---     distinct_clients figure from lss-invite-list.sql (93 if no one owns
---     two eligible studios).
+--     distinct_clients figure from lss-invite-list.sql; before the first
+--     send it should match the "+N" Preview in /admin/lss shows.
 --   Later sessions: clients_added = 0, note "outside invite window: hosts only".
 --   total_adds = clients_added summed over all sessions.
 -- Sessions that have already started are not listed (the sync skips them).
