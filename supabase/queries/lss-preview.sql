@@ -13,8 +13,8 @@
 --
 -- Expected result: one row per upcoming linked session, soonest first.
 --   Sessions starting inside the invite window: clients_added = the
---     distinct_clients figure from lss-invite-list.sql (93 if no one owns
---     two eligible studios).
+--     distinct_clients figure from lss-invite-list.sql; compare it with the
+--     count Preview in /admin/lss shows.
 --   Later sessions: clients_added = 0, note "outside invite window: hosts only".
 --   total_adds = clients_added summed over all sessions.
 -- Sessions that have already started are not listed (the sync skips them).
