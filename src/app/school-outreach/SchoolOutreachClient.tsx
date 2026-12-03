@@ -31,7 +31,9 @@ import { existingSourceSpellings, sourceChipOptions, sourceGroupKey, statusChipO
 import { SCHOOLS_VIEW } from '@/lib/list-view-configs'
 import {
   OPENING_TEMPLATES,
-  FOLLOWUP_EMAILS,
+  resolveCadenceEmail,
+  resolveOpeningTemplate,
+  type CustomTemplateMap,
   type OpeningTemplateKey,
 } from '@/lib/emailTemplates'
 import { applyAutoFills } from '@/lib/utils'
@@ -43,6 +45,8 @@ interface Props {
   facets: ListFacets
   enrollments: CadenceEnrollment[]
   settings: UserSettings | null
+  /** The studio's edits from Email Templates, keyed by library template id. */
+  customTemplates: CustomTemplateMap
 }
 
 function fmtShort(d: string) {
@@ -147,20 +151,12 @@ const CHECKBOX_CLASS = 'h-4 w-4 shrink-0 cursor-pointer accent-[var(--accent-tex
 const stageLabel = (stage: SchoolOutreachStage) => SCHOOL_STAGES.find(s => s.value === stage)?.label ?? stage
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
-function getNextEmailContent(e: CadenceEnrollment) {
+/** The next cadence email, using the studio's edited templates where they exist. */
+function getNextEmailContent(e: CadenceEnrollment, customTemplates: CustomTemplateMap) {
   const nextNum = getNextEmailNumber(e)
   if (!nextNum) return null
-  const openingTpl = OPENING_TEMPLATES[e.opening_template as OpeningTemplateKey]
-  const openingSubject = openingTpl?.subject ?? 'Guest Instructor'
-  if (nextNum === 1) {
-    if (!openingTpl) return null
-    return { emailNumber: 1, subject: openingTpl.subject, body: openingTpl.body }
-  }
-  if (nextNum === 2 || nextNum === 3 || nextNum === 4) {
-    const tpl = FOLLOWUP_EMAILS[nextNum as 2 | 3 | 4]
-    return { emailNumber: nextNum, subject: `Re: ${openingSubject}`, body: tpl.body }
-  }
-  return null
+  const content = resolveCadenceEmail(e.opening_template, nextNum, customTemplates)
+  return content ? { emailNumber: nextNum, ...content } : null
 }
 
 function HighlightedBody({ text }: { text: string }) {
@@ -330,11 +326,13 @@ const OPENING_TEMPLATE_LABELS: Record<OpeningTemplateKey, string> = {
 
 function EnrollModal({
   subtitle,
+  customTemplates,
   onClose,
   onEnroll,
   isPending,
 }: {
   subtitle: string
+  customTemplates: CustomTemplateMap
   onClose: () => void
   onEnroll: (template: OpeningTemplateKey) => void
   isPending: boolean
@@ -359,7 +357,7 @@ function EnrollModal({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 overflow-y-auto flex-1 min-h-0">
           {OPENING_TEMPLATE_KEYS.map((key) => {
-            const tpl = OPENING_TEMPLATES[key]
+            const tpl = { ...OPENING_TEMPLATES[key], ...resolveOpeningTemplate(key, customTemplates) }
             const isSelected = selected === key
             return (
               <button
@@ -413,17 +411,19 @@ function TemplateViewerModal({
   school,
   enrollment,
   settings,
+  customTemplates,
   onClose,
   onSent,
 }: {
   school: SchoolWithContacts
   enrollment: CadenceEnrollment
   settings: UserSettings | null
+  customTemplates: CustomTemplateMap
   onClose: () => void
   /** Called after a successful Gmail send (the server has already marked it sent). */
   onSent: (r: { emailNumber: number; stageAdvanced: boolean; markError: string | null }) => void
 }) {
-  const rawContent = getNextEmailContent(enrollment)
+  const rawContent = getNextEmailContent(enrollment, customTemplates)
   const primary = primaryContact(school)
 
   const capitalize = (s: string) =>
@@ -614,7 +614,7 @@ function TemplateViewerModal({
   )
 }
 
-export default function SchoolOutreachClient({ schools, facets, enrollments, settings }: Props) {
+export default function SchoolOutreachClient({ schools, facets, enrollments, settings, customTemplates }: Props) {
   const { view, isDefault, reset } = useListView(SCHOOLS_VIEW)
   const router = useRouter()
   const [showForm, setShowForm] = useState(false)
@@ -1052,6 +1052,7 @@ export default function SchoolOutreachClient({ schools, facets, enrollments, set
       {enrollModal && (
         <EnrollModal
           subtitle={`${enrollModal.school_name} — choose your opening email`}
+          customTemplates={customTemplates}
           onClose={() => setEnrollModal(null)}
           onEnroll={(template) => handleEnroll(enrollModal, template)}
           isPending={isPending}
@@ -1066,6 +1067,7 @@ export default function SchoolOutreachClient({ schools, facets, enrollments, set
               ? ` (${selectedSchools.length - bulkEnrollable.length} already in an active cadence will be skipped)`
               : '')
           }
+          customTemplates={customTemplates}
           onClose={() => setBulkEnrollOpen(false)}
           onEnroll={handleBulkEnroll}
           isPending={isPending}
@@ -1077,6 +1079,7 @@ export default function SchoolOutreachClient({ schools, facets, enrollments, set
           school={templateViewer.school}
           enrollment={templateViewer.enrollment}
           settings={settings}
+          customTemplates={customTemplates}
           onClose={() => setTemplateViewer(null)}
           onSent={(r) => handleTemplateSent(templateViewer.school, r)}
         />

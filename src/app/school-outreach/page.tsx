@@ -10,6 +10,7 @@ import { getCachedStudioTier } from '@/lib/supabase/cached'
 import { applyListView, ilikeCondition, parseListView, searchTerm, toFacets } from '@/lib/list-view'
 import { SCHOOLS_VIEW } from '@/lib/list-view-configs'
 import type { SchoolWithContacts, CadenceEnrollment, UserSettings } from '@/types/database'
+import type { CustomTemplateMap } from '@/lib/emailTemplates'
 
 export const metadata: Metadata = { title: 'School Outreach' }
 
@@ -59,7 +60,7 @@ export default async function SchoolOutreachPage({
     if (ids.length) contactMatch = `id.in.(${ids.join(',')})`
   }
 
-  const [{ data: schools }, { data: facetRows }, { data: settings }] = await Promise.all([
+  const [{ data: schools }, { data: facetRows }, { data: settings }, { data: customRows }] = await Promise.all([
     applyListView(
       supabase
         .from('school_outreach')
@@ -75,8 +76,15 @@ export default async function SchoolOutreachPage({
     viewOnly
       ? Promise.resolve({ data: null, error: null })
       : supabase.from('settings').select('*').eq('user_id', userId).maybeSingle(),
+    // The studio's edits from Email Templates, used for cadence emails.
+    supabase.from('custom_templates').select('template_key, subject, body').eq('studio_id', studioId),
     checkGmailReplies().catch(() => null),
   ])
+
+  const customTemplates: CustomTemplateMap = {}
+  for (const row of (customRows ?? []) as { template_key: string; subject: string; body: string }[]) {
+    customTemplates[row.template_key] = { subject: row.subject, body: row.body }
+  }
 
   const schoolIds = (schools ?? []).map((s: { id: string }) => s.id)
   let enrollments: CadenceEnrollment[] = []
@@ -97,6 +105,7 @@ export default async function SchoolOutreachPage({
           facets={toFacets(facetRows)}
           enrollments={enrollments}
           settings={(settings ?? null) as UserSettings | null}
+          customTemplates={customTemplates}
         />
       </main>
     </AppShell>
