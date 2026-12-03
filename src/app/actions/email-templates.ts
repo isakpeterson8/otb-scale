@@ -22,5 +22,7 @@ export async function saveCustomTemplate(
 
   if (error) return { error: error.message }
   revalidatePath('/email-templates')
+  // Cadence emails on School Outreach are built from these edits.
+  revalidatePath('/school-outreach')
   return { error: null }
 }

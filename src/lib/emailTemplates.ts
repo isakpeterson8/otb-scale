@@ -172,6 +172,70 @@ export function getFollowupSubject(openingTemplate: OpeningTemplateKey): string 
   return `Re: ${base}`
 }
 
+/**
+ * A studio's edits from the Email Templates page (`custom_templates`), keyed
+ * by EMAIL_TEMPLATE_LIBRARY id (`template_key`).
+ */
+export type CustomTemplateMap = Record<string, { subject: string; body: string }>
+
+/** The library template each cadence opening email is edited as. */
+export const OPENING_TEMPLATE_LIBRARY_IDS: Record<OpeningTemplateKey, string> = {
+  initial_contact: 'initial-1',
+  familiar_teacher: 'reconnect-familiar',
+  shared_student: 'reconnect-shared-student',
+  virtual: 'virtual-1',
+}
+
+/** Every cadence uses the Initial Outreach follow-ups, so those are the ones edited. */
+export const FOLLOWUP_LIBRARY_IDS: Record<2 | 3 | 4, string> = {
+  2: 'initial-2',
+  3: 'initial-3',
+  4: 'initial-4',
+}
+
+function pickCustom(
+  custom: CustomTemplateMap | undefined,
+  libraryId: string,
+  fallback: { subject: string; body: string },
+): { subject: string; body: string } {
+  const edited = custom?.[libraryId]
+  return {
+    subject: edited?.subject?.trim() ? edited.subject : fallback.subject,
+    body: edited?.body?.trim() ? edited.body : fallback.body,
+  }
+}
+
+/** Email 1 of a cadence: the studio's edited version when there is one, else the default. */
+export function resolveOpeningTemplate(
+  openingTemplate: OpeningTemplateKey,
+  custom?: CustomTemplateMap,
+): { subject: string; body: string } {
+  const tpl = OPENING_TEMPLATES[openingTemplate]
+  return pickCustom(custom, OPENING_TEMPLATE_LIBRARY_IDS[openingTemplate], tpl)
+}
+
+/**
+ * Subject and body of cadence email `emailNumber` (1-4) for an enrollment,
+ * using the studio's edited templates where they exist. Follow-ups reply
+ * under Email 1's subject (as sent, edits included) so they stay in one thread.
+ * Returns null for an unknown opening template or email number.
+ */
+export function resolveCadenceEmail(
+  openingTemplate: string,
+  emailNumber: number,
+  custom?: CustomTemplateMap,
+): { subject: string; body: string } | null {
+  // An unknown opening has no Email 1; its follow-ups go out under the default subject.
+  const known = Object.prototype.hasOwnProperty.call(OPENING_TEMPLATES, openingTemplate)
+  const opening = known ? resolveOpeningTemplate(openingTemplate as OpeningTemplateKey, custom) : null
+  if (emailNumber === 1) return opening
+  if (emailNumber === 2 || emailNumber === 3 || emailNumber === 4) {
+    const followup = pickCustom(custom, FOLLOWUP_LIBRARY_IDS[emailNumber], FOLLOWUP_EMAILS[emailNumber])
+    return { subject: `Re: ${opening?.subject ?? 'Guest Instructor'}`, body: followup.body }
+  }
+  return null
+}
+
 export const EMAIL_TEMPLATE_LIBRARY: TemplateDefinition[] = [
   // Initial Outreach Cadence
   {
