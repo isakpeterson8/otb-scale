@@ -1,6 +1,5 @@
 'use client'
 
-import Link from 'next/link'
 import type { LssSessionSummary } from '@/lib/live-support'
 import JoinButton from '@/components/live-support/JoinButton'
 import { fmtLocalDateTime, useNow } from '@/components/live-support/useNow'
@@ -25,7 +24,6 @@ export default function NextLiveSupportCard({ session }: { session: LssSessionSu
       ) : (
         <p className="text-sm text-[#6b7280]">No session is scheduled yet — check back soon.</p>
       )}
-      <Link href="/live-support" className="text-sm text-[#0284a8] hover:underline self-start">Past recordings →</Link>
     </section>
   )
 }
